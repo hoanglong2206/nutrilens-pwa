@@ -1,0 +1,174 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  /* NutriLens Core Surface & Canvas Tokens */
+  --background: #F7F8FA;
+  --foreground: #0F172A;
+  --card: #FFFFFF;
+  --card-foreground: #0F172A;
+  --popover: #FFFFFF;
+  --popover-foreground: #0F172A;
+
+  /* Brand Emerald Tokens */
+  --primary: #10B981;
+  --primary-foreground: #FFFFFF;
+  --emerald-soft: #ECFDF5;
+  --emerald-border: #A7F3D0;
+  --emerald-deep: #006C49;
+
+  /* Neutral & Border Tokens */
+  --secondary: #F1F5F9;
+  --secondary-foreground: #0F172A;
+  --muted: #F1F5F9;
+  --muted-foreground: #64748B;
+  --accent: #ECFDF5;
+  --accent-foreground: #006C49;
+  --destructive: #BA1A1A;
+  --border: #EAECEF;
+  --input: #EAECEF;
+  --ring: #10B981;
+
+  /* Semantic Macro Tokens (Đạm / Tinh bột / Chất béo) */
+  --macro-protein: #4F46E5;
+  --macro-protein-soft: #F2EFFF;
+  --macro-protein-ink: #0F0069;
+
+  --macro-carbs: #F59E0B;
+  --macro-carbs-soft: #FFEEDE;
+  --macro-carbs-ink: #2A1700;
+
+  --macro-fat: #F43F5E;
+  --macro-fat-soft: #FFECEC;
+  --macro-fat-ink: #40000D;
+
+  /* Chart Mapping */
+  --chart-1: #10B981;
+  --chart-2: #4F46E5;
+  --chart-3: #F59E0B;
+  --chart-4: #F43F5E;
+  --chart-5: #64748B;
+
+  /* Shape Radius Scale */
+  --radius: 12px;
+  --radius-card: 20px;
+  --radius-subcard: 16px;
+  --radius-control: 12px;
+  --radius-pill: 9999px;
+
+  /* Sidebar Compatibility */
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #0F172A;
+  --sidebar-primary: #10B981;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #ECFDF5;
+  --sidebar-accent-foreground: #006C49;
+  --sidebar-border: #EAECEF;
+  --sidebar-ring: #10B981;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-emerald-soft: var(--emerald-soft);
+  --color-emerald-border: var(--emerald-border);
+  --color-emerald-deep: var(--emerald-deep);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-protein: var(--macro-protein);
+  --color-protein-soft: var(--macro-protein-soft);
+  --color-protein-ink: var(--macro-protein-ink);
+  --color-carbs: var(--macro-carbs);
+  --color-carbs-soft: var(--macro-carbs-soft);
+  --color-carbs-ink: var(--macro-carbs-ink);
+  --color-fat: var(--macro-fat);
+  --color-fat-soft: var(--macro-fat-soft);
+  --color-fat-ink: var(--macro-fat-ink);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --font-sans: var(--font-sans), "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-heading: var(--font-sans), "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+  --radius-card: var(--radius-card);
+  --radius-subcard: var(--radius-subcard);
+  --radius-control: var(--radius-control);
+  --radius-pill: var(--radius-pill);
+
+  --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.04);
+  --shadow-fab: 0 6px 18px rgba(16, 185, 129, 0.32);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    @apply font-sans;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    overscroll-behavior-y: none;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+}
+
+@utility pt-safe {
+  padding-top: max(env(safe-area-inset-top, 0px), 12px);
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

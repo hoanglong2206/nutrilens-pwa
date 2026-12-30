@@ -1,0 +1,53 @@
+"use client";
+
+import { DashboardEmptyState } from "./components/meals/DashboardEmptyState";
+import { TodayMealList } from "./components/meals/TodayMealList";
+import { DailyEnergyCard } from "./components/summary/DailyEnergyCard";
+import { DashboardHeader } from "./components/summary/DashboardHeader";
+import { QuickLogStrip } from "./components/summary/QuickLogStrip";
+import { useDashboard } from "./hooks/useDashboard";
+
+export function Dashboard() {
+  const {
+    todayLabel,
+    streakDays,
+    dailyTarget,
+    consumed,
+    remainingCalories,
+    goalPercentage,
+    todayMeals,
+    quickPresets,
+    toast,
+    handleQuickLog,
+    handleUndoQuickLog,
+    openMealDetail,
+  } = useDashboard();
+
+  return (
+    <div className="flex flex-1 flex-col">
+      <DashboardHeader todayLabel={todayLabel} streakDays={streakDays} />
+
+      <div className="flex flex-1 flex-col gap-5 px-4 pt-4">
+        <DailyEnergyCard
+          consumed={consumed}
+          target={dailyTarget}
+          remainingCalories={remainingCalories}
+          goalPercentage={goalPercentage}
+        />
+
+        <QuickLogStrip
+          presets={quickPresets}
+          toast={toast}
+          onQuickLog={handleQuickLog}
+          onUndo={handleUndoQuickLog}
+        />
+
+        {todayMeals.length > 0 ? (
+          <TodayMealList meals={todayMeals} onSelectMeal={openMealDetail} />
+        ) : (
+          <DashboardEmptyState />
+        )}
+      </div>
+    </div>
+  );
+}

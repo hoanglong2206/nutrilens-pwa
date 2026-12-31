@@ -1,19 +1,26 @@
 import { apiClient } from "@/lib/axios/client";
-import type { MealRecord } from "@/stores";
+import type { MealPreset, MealRecord, UserProfile } from "@/stores";
 
-export interface DashboardApiSummary {
+export interface DashboardMealsResponse {
   meals: MealRecord[];
 }
 
-/**
- * Khung service gọi API cho màn Dashboard (sẽ nối vào Backend Prisma ở Đợt 5).
- */
 export const dashboardService = {
+  async fetchProfile(): Promise<UserProfile> {
+    const response = await apiClient.get<UserProfile>("/profile");
+    return response.data;
+  },
+
   async fetchTodayMeals(dateKey: string): Promise<MealRecord[]> {
-    const response = await apiClient.get<DashboardApiSummary>("/meals", {
+    const response = await apiClient.get<DashboardMealsResponse>("/meals", {
       params: { date: dateKey },
     });
     return response.data.meals;
+  },
+
+  async fetchPresets(): Promise<MealPreset[]> {
+    const response = await apiClient.get<{ presets: MealPreset[] }>("/presets");
+    return response.data.presets;
   },
 
   async createMeal(meal: MealRecord): Promise<MealRecord> {

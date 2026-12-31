@@ -18,6 +18,7 @@ export type MealSlot = "breakfast" | "lunch" | "dinner" | "snack";
 export type ViewMode = "mock" | "empty";
 
 export interface UserProfile {
+  displayName?: string;
   gender: Gender;
   age: number;
   heightCm: number;
@@ -31,6 +32,8 @@ export interface UserProfile {
   autoHiddenCalorie: boolean;
   workoutDayBoost: boolean;
   hasCompletedOnboarding: boolean;
+  aiCreditsUsed?: number;
+  aiCreditsLimit?: number;
 }
 
 export interface MealRecord {
@@ -42,6 +45,8 @@ export interface MealRecord {
   imageUrl?: string;
   confidence?: number;
   contextTags: string[];
+  note?: string;
+  visualReasoning?: string;
   portionMultiplier: number;
   items: MealIngredientItem[];
 }
@@ -49,10 +54,13 @@ export interface MealRecord {
 export interface MealPreset {
   id: string;
   title: string;
+  normalizedKey?: string;
   placeTag?: string;
   category: "breakfast" | "local" | "frequent";
   imageUrl?: string;
   items: MealIngredientItem[];
+  source?: "pinned" | "auto";
+  frequencyCount?: number;
 }
 
 export interface WeightLog {
@@ -61,26 +69,64 @@ export interface WeightLog {
   weightKg: number;
 }
 
+export interface MealReminderPreferences {
+  enabled: boolean;
+  breakfastEnabled: boolean;
+  breakfastTime: string;
+  lunchEnabled: boolean;
+  lunchTime: string;
+  dinnerEnabled: boolean;
+  dinnerTime: string;
+}
+
+export interface UserPreferences {
+  reminders: MealReminderPreferences;
+  language: "vi" | "en";
+  energyUnit: "kcal" | "kJ";
+  weightUnit: "kg" | "lb";
+}
+
+export const DEFAULT_USER_PREFERENCES: UserPreferences = {
+  reminders: {
+    enabled: true,
+    breakfastEnabled: true,
+    breakfastTime: "08:00",
+    lunchEnabled: true,
+    lunchTime: "12:30",
+    dinnerEnabled: true,
+    dinnerTime: "19:00",
+  },
+  language: "vi",
+  energyUnit: "kcal",
+  weightUnit: "kg",
+};
+
 export interface AppState {
   profile: UserProfile;
+  preferences: UserPreferences;
   meals: MealRecord[];
   presets: MealPreset[];
+  hiddenAutoPresetKeys: string[];
   weightLogs: WeightLog[];
   viewMode: ViewMode;
   hasSeeded: boolean;
   ensureSeeded: () => void;
   setViewMode: (mode: ViewMode) => void;
   updateProfile: (patch: Partial<UserProfile>) => void;
+  updatePreferences: (patch: Partial<UserPreferences>) => void;
   completeOnboarding: (profile: UserProfile) => void;
   addMeal: (meal: MealRecord) => void;
   updateMeal: (id: string, patch: Partial<MealRecord>) => void;
   deleteMeal: (id: string) => void;
   addPreset: (preset: MealPreset) => void;
+  removePreset: (id: string) => void;
+  hideAutoPreset: (normalizedKey: string) => void;
   addWeightLog: (log: WeightLog) => void;
   resetApp: () => void;
 }
 
 export const INITIAL_PROFILE: UserProfile = {
+  displayName: "Hoàng Long",
   gender: "male",
   age: 27,
   heightCm: 175,
@@ -94,14 +140,18 @@ export const INITIAL_PROFILE: UserProfile = {
   autoHiddenCalorie: true,
   workoutDayBoost: false,
   hasCompletedOnboarding: false,
+  aiCreditsUsed: 0,
+  aiCreditsLimit: 100,
 };
 
 export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
       profile: INITIAL_PROFILE,
+      preferences: DEFAULT_USER_PREFERENCES,
       meals: [],
       presets: [],
+      hiddenAutoPresetKeys: [],
       weightLogs: [],
       viewMode: "mock",
       hasSeeded: false,
@@ -124,6 +174,17 @@ export const useAppStore = create<AppState>()(
       updateProfile: (patch) =>
         set((state) => ({
           profile: { ...state.profile, ...patch },
+        })),
+
+      updatePreferences: (patch) =>
+        set((state) => ({
+          preferences: {
+            ...state.preferences,
+            ...patch,
+            reminders: patch.reminders
+              ? { ...state.preferences.reminders, ...patch.reminders }
+              : state.preferences.reminders,
+          },
         })),
 
       completeOnboarding: (profile) =>
@@ -162,7 +223,22 @@ export const useAppStore = create<AppState>()(
       addPreset: (preset) =>
         set((state) => ({
           presets: [preset, ...state.presets],
+          hiddenAutoPresetKeys: preset.normalizedKey
+            ? state.hiddenAutoPresetKeys.filter((k) => k !== preset.normalizedKey)
+            : state.hiddenAutoPresetKeys,
           hasSeeded: true,
+        })),
+
+      removePreset: (id) =>
+        set((state) => ({
+          presets: state.presets.filter((preset) => preset.id !== id),
+        })),
+
+      hideAutoPreset: (normalizedKey) =>
+        set((state) => ({
+          hiddenAutoPresetKeys: state.hiddenAutoPresetKeys.includes(normalizedKey)
+            ? state.hiddenAutoPresetKeys
+            : [...state.hiddenAutoPresetKeys, normalizedKey],
         })),
 
       addWeightLog: (log) =>
@@ -177,8 +253,10 @@ export const useAppStore = create<AppState>()(
         const freshSeed = createSeedData(new Date());
         set({
           profile: INITIAL_PROFILE,
+          preferences: DEFAULT_USER_PREFERENCES,
           meals: freshSeed.meals,
           presets: freshSeed.presets,
+          hiddenAutoPresetKeys: [],
           weightLogs: freshSeed.weightLogs,
           viewMode: "mock",
           hasSeeded: true,
@@ -187,7 +265,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: "nutrilens-app-store",
-      version: 4,
+      version: 5,
       storage: createJSONStorage(() => localStorage),
       migrate: (persistedState) => {
         const state = (persistedState ?? {}) as Partial<AppState>;
@@ -203,8 +281,12 @@ export const useAppStore = create<AppState>()(
           : [];
         return {
           profile: state.profile ?? INITIAL_PROFILE,
+          preferences: state.preferences ?? DEFAULT_USER_PREFERENCES,
           meals: migratedMeals,
           presets: Array.isArray(state.presets) ? state.presets : [],
+          hiddenAutoPresetKeys: Array.isArray(state.hiddenAutoPresetKeys)
+            ? state.hiddenAutoPresetKeys
+            : [],
           weightLogs: Array.isArray(state.weightLogs) ? state.weightLogs : [],
           viewMode: state.viewMode ?? "mock",
           hasSeeded: migratedMeals.length > 0,
@@ -212,8 +294,10 @@ export const useAppStore = create<AppState>()(
       },
       partialize: (state) => ({
         profile: state.profile,
+        preferences: state.preferences,
         meals: state.meals,
         presets: state.presets,
+        hiddenAutoPresetKeys: state.hiddenAutoPresetKeys,
         weightLogs: state.weightLogs,
         viewMode: state.viewMode,
         hasSeeded: state.hasSeeded,

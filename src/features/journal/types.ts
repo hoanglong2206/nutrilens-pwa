@@ -1,4 +1,5 @@
 import type { NutritionMacros } from "@/domain/nutrition";
+import type { PresetSource } from "@/domain/presets";
 import type { MealPreset, MealRecord } from "@/stores";
 
 export type JournalTabMode = "history" | "presets";
@@ -37,25 +38,20 @@ export interface JournalHistoryMealItem {
 export interface JournalPresetViewItem {
   id: string;
   title: string;
+  normalizedKey: string;
   placeTag?: string;
   category: MealPreset["category"];
   imageUrl?: string;
   totals: NutritionMacros;
+  source: PresetSource;
+  frequencyCount: number;
   sourcePreset: MealPreset;
 }
 
 export interface JournalToastState {
-  mealId: string;
+  kind: "logged" | "info";
+  mealId?: string;
   title: string;
-  calories: number;
-}
-
-export interface CreatePresetInput {
-  title: string;
-  placeTag?: string;
-  category: MealPreset["category"];
-  calories: number;
-  protein: number;
-  carbs: number;
-  fat: number;
+  calories?: number;
+  message?: string;
 }

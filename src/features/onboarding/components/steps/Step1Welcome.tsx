@@ -1,6 +1,7 @@
 "use client";
 
 import { Droplets } from "lucide-react";
+import { AnimatedBottomSheet } from "@/components/ui/AnimatedBottomSheet";
 
 interface Step1WelcomeProps {
   isLoginNoticeOpen: boolean;
@@ -68,19 +69,12 @@ export function Step1Welcome({
         </p>
       </div>
 
-      {isLoginNoticeOpen ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="login-notice-title"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-[#0F172A]/40 backdrop-blur-[2px]"
-          onClick={onCloseLoginNotice}
-        >
-          <div
-            className="w-full max-w-[430px] rounded-t-[20px] border-t border-[#EAECEF] bg-white p-5 pb-[max(env(safe-area-inset-bottom,0px),20px)] shadow-lg"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#E2E8F0]" />
+      <AnimatedBottomSheet
+        open={isLoginNoticeOpen}
+        onClose={onCloseLoginNotice}
+        ariaLabelledBy="login-notice-title"
+        panelClassName="p-5"
+      >
             <h2
               id="login-notice-title"
               className="text-[17px] leading-[22px] font-semibold text-[#0F172A]"
@@ -108,9 +102,7 @@ export function Step1Welcome({
                 Đóng
               </button>
             </div>
-          </div>
-        </div>
-      ) : null}
+      </AnimatedBottomSheet>
     </div>
   );
 }

@@ -1,12 +1,12 @@
 "use client";
 
-import { Plus, UtensilsCrossed } from "lucide-react";
+import { Camera, UtensilsCrossed } from "lucide-react";
 
 interface PresetEmptyStateProps {
-  onCreatePreset: () => void;
+  onStartScan: () => void;
 }
 
-export function PresetEmptyState({ onCreatePreset }: PresetEmptyStateProps) {
+export function PresetEmptyState({ onStartScan }: PresetEmptyStateProps) {
   return (
     <section aria-label="Trạng thái trống món quen">
       <article className="flex flex-col items-center gap-4 rounded-[20px] border border-[#EAECEF] bg-white p-6 text-center shadow-card">
@@ -19,18 +19,18 @@ export function PresetEmptyState({ onCreatePreset }: PresetEmptyStateProps) {
             Chưa có Món quen nào
           </h2>
           <p className="text-[13px] leading-[18px] text-[#64748B]">
-            Lưu lại những món hay ăn ở quán quen để lần sau chạm 1 cái là ghi
-            xong, không cần chụp lại.
+            Các món bạn ăn lặp lại từ 2 lần trở lên (hoặc bấm Lưu món quen sau
+            khi chụp) sẽ tự động xuất hiện tại đây để ghi nhanh 1 chạm.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={onCreatePreset}
+          onClick={onStartScan}
           className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-[#10B981] px-5 py-2.5 text-[14px] leading-[18px] font-semibold text-white transition-colors duration-150 hover:bg-[#006C49] active:scale-95"
         >
-          <Plus className="size-4" strokeWidth={2.4} aria-hidden="true" />
-          <span>Tạo món quen đầu tiên</span>
+          <Camera className="size-4" strokeWidth={2.2} aria-hidden="true" />
+          <span>Chụp bữa ăn đầu tiên</span>
         </button>
       </article>
     </section>

@@ -1,25 +1,39 @@
 "use client";
 
-import { CalendarDays, Plus, RotateCcw } from "lucide-react";
+import { CalendarDays } from "lucide-react";
+import { AppToast } from "@/components/layout/ToastViewport";
+import { JournalSkeleton, RefetchProgressBar } from "@/components/loading";
 import { SegmentedControl } from "@/components/nutrition";
 import { HistoryFilterBar } from "./components/history/HistoryFilterBar";
 import { HistoryMealList } from "./components/history/HistoryMealList";
 import { JournalEmptyState } from "./components/history/JournalEmptyState";
+import { MonthPickerSheet } from "./components/history/MonthPickerSheet";
 import { WeeklyAdherenceStrip } from "./components/history/WeeklyAdherenceStrip";
-import { CreatePresetSheet } from "./components/presets/CreatePresetSheet";
 import { PresetEmptyState } from "./components/presets/PresetEmptyState";
 import { PresetFilterBar } from "./components/presets/PresetFilterBar";
 import { PresetList } from "./components/presets/PresetList";
 import { useJournal } from "./hooks/useJournal";
+import type { JournalTabMode } from "./types";
 
-export function Journal() {
+interface JournalProps {
+  initialTab?: JournalTabMode;
+}
+
+export function Journal({ initialTab = "history" }: JournalProps) {
   const {
+    isInitialLoading,
+    isRefetching,
+    pendingRepeatId,
+    pendingQuickLogId,
+    pendingRemovePresetId,
     tab,
     setTab,
     monthYearLabel,
     weekDays,
+    dayStatusMap,
     selectedDateKey,
     setSelectedDateKey,
+    handleSelectDateFromCalendar,
     selectedDateLabel,
     selectedDateCalories,
     dailyCalorieTarget,
@@ -36,16 +50,21 @@ export function Journal() {
     setPresetFilter,
     filteredPresets,
     totalPresetsCount,
-    isCreatePresetOpen,
-    openCreatePreset,
-    closeCreatePreset,
-    handleCreatePreset,
+    isMonthPickerOpen,
+    openMonthPicker,
+    closeMonthPicker,
     handleRepeatMeal,
     handleQuickLogPreset,
+    handleRemovePreset,
     toast,
     handleUndoLog,
     openMealDetail,
-  } = useJournal();
+    handleStartScan,
+  } = useJournal(initialTab);
+
+  if (isInitialLoading) {
+    return <JournalSkeleton />;
+  }
 
   return (
     <div className="flex flex-1 flex-col">
@@ -56,25 +75,22 @@ export function Journal() {
           </h1>
 
           {tab === "history" ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#EAECEF] bg-white px-3 py-1.5 text-[12px] leading-4 font-semibold text-[#0F172A] shadow-card tabular-nums">
+            <button
+              type="button"
+              onClick={openMonthPicker}
+              aria-label={`Chọn tháng lịch, hiện tại ${monthYearLabel}`}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#EAECEF] bg-white px-3 py-1.5 text-[12px] leading-4 font-semibold text-[#0F172A] shadow-card tabular-nums transition-colors hover:border-[#10B981]/50 hover:bg-[#ECFDF5] active:scale-95"
+            >
               <CalendarDays
-                className="size-3.5 text-[#64748B]"
+                className="size-3.5 text-[#006C49]"
                 aria-hidden="true"
               />
               <span>{monthYearLabel}</span>
-            </span>
-          ) : (
-            <button
-              type="button"
-              onClick={openCreatePreset}
-              className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-[#ECFDF5] px-3 py-1.5 text-[12px] leading-4 font-semibold text-[#006C49] transition-colors hover:bg-[#10B981] hover:text-white active:scale-95"
-            >
-              <Plus className="size-3.5" strokeWidth={2.5} aria-hidden="true" />
-              <span>Tạo món quen</span>
             </button>
-          )}
+          ) : null}
         </div>
       </header>
+      <RefetchProgressBar active={isRefetching} />
 
       <div className="flex flex-1 flex-col gap-4 px-4 pt-4">
         <SegmentedControl
@@ -88,28 +104,19 @@ export function Journal() {
         />
 
         {toast ? (
-          <div
-            role="status"
-            aria-live="polite"
-            className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] left-1/2 z-40 flex w-[calc(100%-32px)] max-w-[398px] -translate-x-1/2 items-center justify-between gap-2 rounded-[14px] border border-[#A7F3D0] bg-[#ECFDF5]/95 px-3.5 py-2.5 text-[12px] leading-4 text-[#006C49] shadow-lg backdrop-blur-md"
-          >
-            <span className="min-w-0 truncate font-medium tabular-nums">
-              Đã ghi vào Hôm nay: <strong>{toast.title}</strong> (+
-              {toast.calories} kcal)
-            </span>
-            <button
-              type="button"
-              onClick={handleUndoLog}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[12px] leading-[14px] font-semibold text-[#006C49] shadow-xs transition-colors hover:bg-[#10B981] hover:text-white active:scale-95"
-            >
-              <RotateCcw
-                className="size-3"
-                strokeWidth={2.3}
-                aria-hidden="true"
-              />
-              <span>Hoàn tác</span>
-            </button>
-          </div>
+          toast.kind === "logged" ? (
+            <AppToast
+              variant="undo"
+              message={
+                <>
+                  Đã ghi <strong>{toast.title}</strong> (+{toast.calories} kcal)
+                </>
+              }
+              onAction={handleUndoLog}
+            />
+          ) : (
+            <AppToast variant="success" message={toast.message ?? ""} />
+          )
         ) : null}
 
         {tab === "history" ? (
@@ -135,6 +142,7 @@ export function Journal() {
 
                 <HistoryMealList
                   meals={dayHistoryMeals}
+                  pendingRepeatId={pendingRepeatId}
                   onSelectMeal={openMealDetail}
                   onRepeatMeal={handleRepeatMeal}
                 />
@@ -155,18 +163,23 @@ export function Journal() {
             />
             <PresetList
               presets={filteredPresets}
+              pendingLogId={pendingQuickLogId}
+              pendingRemoveId={pendingRemovePresetId}
               onQuickLog={handleQuickLogPreset}
+              onRemovePreset={handleRemovePreset}
             />
           </>
         ) : (
-          <PresetEmptyState onCreatePreset={openCreatePreset} />
+          <PresetEmptyState onStartScan={handleStartScan} />
         )}
       </div>
 
-      <CreatePresetSheet
-        isOpen={isCreatePresetOpen}
-        onClose={closeCreatePreset}
-        onSubmit={handleCreatePreset}
+      <MonthPickerSheet
+        isOpen={isMonthPickerOpen}
+        selectedDateKey={selectedDateKey}
+        dayStatusMap={dayStatusMap}
+        onClose={closeMonthPicker}
+        onSelectDate={handleSelectDateFromCalendar}
       />
     </div>
   );

@@ -2,11 +2,14 @@
 
 import { RotateCcw, X } from "lucide-react";
 import { useState } from "react";
+import { LoadingButton } from "@/components/loading";
+import { AnimatedBottomSheet } from "@/components/ui/AnimatedBottomSheet";
 import type { NutritionMacros } from "@/domain/nutrition";
 import { calculateCaloriesFromMacroGrams } from "@/domain/tdee-calculator";
 
 interface EditMacroSheetProps {
   isOpen: boolean;
+  isSaving?: boolean;
   currentTarget: NutritionMacros;
   recommendedTarget: NutritionMacros;
   onClose: () => void;
@@ -16,26 +19,33 @@ interface EditMacroSheetProps {
 
 export function EditMacroSheet({
   isOpen,
+  isSaving,
   currentTarget,
   recommendedTarget,
   onClose,
   onApply,
   onReset,
 }: EditMacroSheetProps) {
-  if (!isOpen) return null;
-
   return (
-    <EditMacroSheetInner
-      currentTarget={currentTarget}
-      recommendedTarget={recommendedTarget}
+    <AnimatedBottomSheet
+      open={isOpen}
       onClose={onClose}
-      onApply={onApply}
-      onReset={onReset}
-    />
+      ariaLabelledBy="edit-macro-sheet-title"
+    >
+      <EditMacroSheetInner
+        isSaving={isSaving}
+        currentTarget={currentTarget}
+        recommendedTarget={recommendedTarget}
+        onClose={onClose}
+        onApply={onApply}
+        onReset={onReset}
+      />
+    </AnimatedBottomSheet>
   );
 }
 
 function EditMacroSheetInner({
+  isSaving,
   currentTarget,
   recommendedTarget,
   onClose,
@@ -58,19 +68,7 @@ function EditMacroSheetInner({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="edit-macro-sheet-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#0F172A]/45 backdrop-blur-[2px]"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-[430px] rounded-t-[20px] border-t border-[#EAECEF] bg-white px-4 pt-3 pb-[max(env(safe-area-inset-bottom,0px),20px)] shadow-xl"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#E2E8F0]" />
-
+    <>
         <div className="flex items-center justify-between pb-3">
           <div>
             <h2
@@ -91,7 +89,7 @@ function EditMacroSheetInner({
             type="button"
             onClick={onClose}
             aria-label="Đóng"
-            className="inline-flex size-11 items-center justify-center rounded-full text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A]"
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-[#F1F5F9] text-[#64748B] transition-colors hover:bg-[#E2E8F0] hover:text-[#0F172A]"
           >
             <X className="size-5" aria-hidden="true" />
           </button>
@@ -177,15 +175,16 @@ function EditMacroSheetInner({
             </span>
           </button>
 
-          <button
+          <LoadingButton
             type="button"
+            loading={isSaving}
+            loadingText="Đang áp dụng..."
             onClick={handleSave}
-            className="inline-flex min-h-[48px] flex-1 items-center justify-center rounded-full bg-[#10B981] px-4 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#006C49] active:scale-[0.98]"
+            className="min-h-[48px] flex-1 rounded-full bg-[#10B981] px-4 py-3 text-[15px] font-semibold text-white hover:bg-[#006C49] active:scale-[0.98]"
           >
             Áp dụng mục tiêu
-          </button>
+          </LoadingButton>
         </div>
-      </div>
-    </div>
+    </>
   );
 }

@@ -56,7 +56,7 @@ export function JournalEmptyState({
           onClick={onSwitchToPresets}
           className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-[#EAECEF] bg-white px-4 py-2 text-[13px] leading-4 font-semibold text-[#0F172A] transition-colors duration-150 hover:bg-[#F1F5F9] focus-visible:ring-2 focus-visible:ring-[#10B981] focus-visible:outline-none active:scale-95"
         >
-          Chuyển sang tạo Món quen
+          Xem tab Món quen
         </button>
       </article>
     </section>

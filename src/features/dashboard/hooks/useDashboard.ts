@@ -1,7 +1,10 @@
 "use client";
 
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ENABLE_MOCK_DATA } from "@/constant/env";
+import { QUERY_KEYS } from "@/constant/query-keys";
 import { APP_ROUTES } from "@/constant/routes";
 import {
   addDaysToDateKey,
@@ -19,6 +22,7 @@ import {
   type MealSlot,
   useAppStore,
 } from "@/stores";
+import { dashboardService } from "../services/dashboard.service";
 import type {
   DashboardMealItem,
   DashboardQuickPreset,
@@ -55,6 +59,7 @@ function computeStreakDays(
 
 export function useDashboard() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const isHydrated = useIsHydrated();
 
   const profile = useAppStore((state) => state.profile);
@@ -66,11 +71,73 @@ export function useDashboard() {
   const addMeal = useAppStore((state) => state.addMeal);
   const deleteMeal = useAppStore((state) => state.deleteMeal);
 
+  const todayDateKey = isHydrated ? toLocalDateKey(new Date()) : "";
+  const profileQuery = useQuery({
+    queryKey: QUERY_KEYS.profile.detail(),
+    queryFn: () => dashboardService.fetchProfile(),
+    enabled: Boolean(isHydrated),
+    retry: false,
+    staleTime: 60_000,
+  });
+
+  const mealsQuery = useQuery({
+    queryKey: QUERY_KEYS.meals.byDate(todayDateKey || "pending"),
+    queryFn: () => dashboardService.fetchTodayMeals(todayDateKey),
+    enabled: Boolean(isHydrated && todayDateKey && viewMode !== "empty"),
+    retry: false,
+    staleTime: 60_000,
+  });
+
+  const presetsQuery = useQuery({
+    queryKey: QUERY_KEYS.presets.all(),
+    queryFn: () => dashboardService.fetchPresets(),
+    enabled: Boolean(isHydrated && viewMode !== "empty"),
+    retry: false,
+    staleTime: 60_000,
+  });
+
+  const createMealMutation = useMutation({
+    mutationFn: (meal: MealRecord) => dashboardService.createMeal(meal),
+    onMutate: (meal) => {
+      addMeal(meal);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.meals.all() });
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trends.all() });
+    },
+    onError: () => {
+      if (!ENABLE_MOCK_DATA) {
+        void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.meals.all() });
+      }
+    },
+  });
+
+  const deleteMealMutation = useMutation({
+    mutationFn: (mealId: string) => dashboardService.deleteMeal(mealId),
+    onMutate: (mealId) => {
+      deleteMeal(mealId);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.meals.all() });
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trends.all() });
+    },
+    onError: () => {
+      if (!ENABLE_MOCK_DATA) {
+        void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.meals.all() });
+      }
+    },
+  });
+
+  const [pendingQuickLogId, setPendingQuickLogId] = useState<string | null>(
+    null,
+  );
   const [toast, setToast] = useState<QuickLogToastState | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    ensureSeeded();
+    if (ENABLE_MOCK_DATA) {
+      ensureSeeded();
+    }
     const param = new URLSearchParams(window.location.search).get("viewMode");
     if (param === "empty" || param === "mock") {
       setViewMode(param);
@@ -86,15 +153,19 @@ export function useDashboard() {
   }, []);
 
   const isEmptyMode = isHydrated && viewMode === "empty";
-  const activeProfile = isHydrated ? profile : INITIAL_PROFILE;
+  const activeProfile = isHydrated
+    ? (profileQuery.data ?? (ENABLE_MOCK_DATA ? profile : INITIAL_PROFILE))
+    : INITIAL_PROFILE;
   const activeMeals = useMemo(() => {
     if (!isHydrated || isEmptyMode) return [];
-    return rawMeals;
-  }, [isEmptyMode, isHydrated, rawMeals]);
+    if (mealsQuery.data) return mealsQuery.data;
+    return ENABLE_MOCK_DATA ? rawMeals : [];
+  }, [isEmptyMode, isHydrated, mealsQuery.data, rawMeals]);
   const activePresets = useMemo(() => {
     if (!isHydrated || isEmptyMode) return [];
-    return rawPresets;
-  }, [isEmptyMode, isHydrated, rawPresets]);
+    if (presetsQuery.data) return presetsQuery.data;
+    return ENABLE_MOCK_DATA ? rawPresets : [];
+  }, [isEmptyMode, isHydrated, presetsQuery.data, rawPresets]);
 
   const todayKey = isHydrated ? toLocalDateKey(new Date()) : "";
   const todayLabel = isHydrated
@@ -168,7 +239,12 @@ export function useDashboard() {
       items: preset.items.map((item) => ({ ...item })),
     };
 
-    addMeal(newMeal);
+    setPendingQuickLogId(preset.id);
+    createMealMutation.mutate(newMeal, {
+      onSettled: () => {
+        setPendingQuickLogId((prev) => (prev === preset.id ? null : prev));
+      },
+    });
 
     const addedTotals = calculateNutritionFromItems(newMeal.items);
     setToast({
@@ -187,7 +263,7 @@ export function useDashboard() {
 
   const handleUndoQuickLog = () => {
     if (!toast) return;
-    deleteMeal(toast.mealId);
+    deleteMealMutation.mutate(toast.mealId);
     setToast(null);
     if (toastTimerRef.current) {
       clearTimeout(toastTimerRef.current);
@@ -198,7 +274,21 @@ export function useDashboard() {
     router.push(APP_ROUTES.mealDetail(mealId));
   };
 
+  const isInitialLoading =
+    !isHydrated ||
+    (!isEmptyMode &&
+      !ENABLE_MOCK_DATA &&
+      (mealsQuery.isLoading || profileQuery.isLoading));
+  const isRefetching =
+    !isEmptyMode &&
+    ((mealsQuery.isFetching && !mealsQuery.isLoading) ||
+      (profileQuery.isFetching && !profileQuery.isLoading) ||
+      (presetsQuery.isFetching && !presetsQuery.isLoading));
+
   return {
+    isInitialLoading,
+    isRefetching,
+    pendingQuickLogId,
     todayLabel,
     streakDays,
     dailyTarget,

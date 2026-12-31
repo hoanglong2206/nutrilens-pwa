@@ -1,11 +1,14 @@
 "use client";
 
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { QUERY_KEYS } from "@/constant/query-keys";
 import { APP_ROUTES } from "@/constant/routes";
 import type { NutritionMacros } from "@/domain/nutrition";
 import { calculateNutritionPlan } from "@/domain/tdee-calculator";
-import { useAppStore } from "@/stores";
+import { useAppStore, type UserProfile } from "@/stores";
+import { onboardingService } from "../services/onboarding.service";
 import type {
   CameraPermissionStatus,
   OnboardingFlowResult,
@@ -48,7 +51,21 @@ function validateBodyMetrics(form: OnboardingFormState): string | null {
 
 export function useOnboardingFlow(): OnboardingFlowResult {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const completeOnboarding = useAppStore((state) => state.completeOnboarding);
+
+  const saveProfileMutation = useMutation({
+    mutationFn: (profile: UserProfile) =>
+      onboardingService.saveOnboardingProfile(profile),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.profile.all(),
+      });
+    },
+    onError: () => {
+      // Giữ profile cục bộ trong localStorage khi backend chưa kết nối DB
+    },
+  });
 
   const [step, setStep] = useState<OnboardingStep>(1);
   const [form, setForm] = useState<OnboardingFormState>(DEFAULT_FORM);
@@ -100,7 +117,7 @@ export function useOnboardingFlow(): OnboardingFlowResult {
   };
 
   const persistProfile = () => {
-    completeOnboarding({
+    const nextProfile: UserProfile = {
       gender: form.gender,
       age: Math.round(form.age),
       heightCm: Math.round(form.heightCm),
@@ -114,7 +131,9 @@ export function useOnboardingFlow(): OnboardingFlowResult {
       autoHiddenCalorie: form.eatingHabit !== "home",
       workoutDayBoost: form.activityLevel === "active",
       hasCompletedOnboarding: true,
-    });
+    };
+    completeOnboarding(nextProfile);
+    saveProfileMutation.mutate(nextProfile);
   };
 
   const goNext = () => {
@@ -208,7 +227,7 @@ export function useOnboardingFlow(): OnboardingFlowResult {
     closeEditMacro: () => setIsEditMacroOpen(false),
     applyCustomTarget,
     resetToRecommendedTarget,
-    openLoginNotice: () => setIsLoginNoticeOpen(true),
+    openLoginNotice: () => router.push(APP_ROUTES.LOGIN),
     closeLoginNotice: () => setIsLoginNoticeOpen(false),
     enterAsExistingUser,
     requestCameraPermission,

@@ -1,11 +1,13 @@
 "use client";
 
-import { Plus, RotateCcw } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
+import { AppToast } from "@/components/layout/ToastViewport";
 import type { MealPreset } from "@/stores";
 import type { DashboardQuickPreset, QuickLogToastState } from "../../types";
 
 interface QuickLogStripProps {
   presets: readonly DashboardQuickPreset[];
+  pendingItemId?: string | null;
   toast: QuickLogToastState | null;
   onQuickLog: (preset: MealPreset) => void;
   onUndo: () => void;
@@ -13,6 +15,7 @@ interface QuickLogStripProps {
 
 export function QuickLogStrip({
   presets,
+  pendingItemId,
   toast,
   onQuickLog,
   onUndo,
@@ -38,43 +41,48 @@ export function QuickLogStrip({
           </div>
 
           <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 no-scrollbar">
-            {presets.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onQuickLog(item.preset)}
-                className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border border-[#EAECEF] bg-white px-3.5 py-1.5 text-[13px] leading-4 font-semibold text-[#0F172A] shadow-card transition-colors duration-150 hover:border-[#10B981] hover:bg-[#ECFDF5] focus-visible:ring-2 focus-visible:ring-[#10B981] focus-visible:outline-none active:scale-95"
-              >
-                <Plus
-                  className="size-3.5 text-[#10B981]"
-                  strokeWidth={2.5}
-                  aria-hidden="true"
-                />
-                <span>{item.title}</span>
-              </button>
-            ))}
+            {presets.map((item) => {
+              const isItemPending = pendingItemId === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled={isItemPending}
+                  aria-busy={isItemPending || undefined}
+                  onClick={() => onQuickLog(item.preset)}
+                  className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border border-[#EAECEF] bg-white px-3.5 py-1.5 text-[13px] leading-4 font-semibold text-[#0F172A] shadow-card transition-colors duration-150 hover:border-[#10B981] hover:bg-[#ECFDF5] focus-visible:ring-2 focus-visible:ring-[#10B981] focus-visible:outline-none active:scale-95 disabled:cursor-not-allowed disabled:opacity-75"
+                >
+                  {isItemPending ? (
+                    <Loader2
+                      className="size-3.5 animate-spin text-[#10B981]"
+                      strokeWidth={2.5}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Plus
+                      className="size-3.5 text-[#10B981]"
+                      strokeWidth={2.5}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>{item.title}</span>
+                </button>
+              );
+            })}
           </div>
         </>
       ) : null}
 
       {toast ? (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] left-1/2 z-40 flex w-[calc(100%-32px)] max-w-[398px] -translate-x-1/2 items-center justify-between gap-2 rounded-[14px] border border-[#A7F3D0] bg-[#ECFDF5]/95 px-3.5 py-2.5 text-[12px] leading-4 text-[#006C49] shadow-lg backdrop-blur-md"
-        >
-          <span className="min-w-0 truncate font-medium tabular-nums">
-            Đã ghi <strong>{toast.title}</strong> (+{toast.calories} kcal)
-          </span>
-          <button
-            type="button"
-            onClick={onUndo}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[12px] leading-[14px] font-semibold text-[#006C49] shadow-xs transition-colors hover:bg-[#10B981] hover:text-white active:scale-95"
-          >
-            <RotateCcw className="size-3" strokeWidth={2.3} aria-hidden="true" />
-            <span>Hoàn tác</span>
-          </button>
-        </div>
+        <AppToast
+          variant="undo"
+          message={
+            <>
+              Đã ghi <strong>{toast.title}</strong> (+{toast.calories} kcal)
+            </>
+          }
+          onAction={onUndo}
+        />
       ) : null}
     </section>
   );

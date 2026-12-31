@@ -1,5 +1,6 @@
 "use client";
 
+import { DashboardSkeleton, RefetchProgressBar } from "@/components/loading";
 import { DashboardEmptyState } from "./components/meals/DashboardEmptyState";
 import { TodayMealList } from "./components/meals/TodayMealList";
 import { DailyEnergyCard } from "./components/summary/DailyEnergyCard";
@@ -9,6 +10,9 @@ import { useDashboard } from "./hooks/useDashboard";
 
 export function Dashboard() {
   const {
+    isInitialLoading,
+    isRefetching,
+    pendingQuickLogId,
     todayLabel,
     streakDays,
     dailyTarget,
@@ -23,9 +27,14 @@ export function Dashboard() {
     openMealDetail,
   } = useDashboard();
 
+  if (isInitialLoading) {
+    return <DashboardSkeleton />;
+  }
+
   return (
     <div className="flex flex-1 flex-col">
       <DashboardHeader todayLabel={todayLabel} streakDays={streakDays} />
+      <RefetchProgressBar active={isRefetching} />
 
       <div className="flex flex-1 flex-col gap-5 px-4 pt-4">
         <DailyEnergyCard
@@ -37,6 +46,7 @@ export function Dashboard() {
 
         <QuickLogStrip
           presets={quickPresets}
+          pendingItemId={pendingQuickLogId}
           toast={toast}
           onQuickLog={handleQuickLog}
           onUndo={handleUndoQuickLog}

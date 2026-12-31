@@ -11,6 +11,12 @@ export const QUERY_KEYS = {
     detail: (id: string) => [...QUERY_KEYS.meals.all(), "detail", id] as const,
     favorites: () => [...QUERY_KEYS.meals.all(), "favorites"] as const,
   },
+  presets: {
+    all: () => [...QUERY_KEYS.all, "presets"] as const,
+  },
+  weight: {
+    all: () => [...QUERY_KEYS.all, "weight"] as const,
+  },
   trends: {
     all: () => [...QUERY_KEYS.all, "trends"] as const,
     byRange: (range: "7d" | "30d" | "90d") =>

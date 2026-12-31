@@ -6,18 +6,31 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "bun test",
+    "check": "bunx tsc --noEmit && bun run lint && bun test && bun run build",
+    "db:generate": "prisma generate",
+    "db:seed": "bun prisma/seed.ts",
+    "db:backfill-embeddings": "bun prisma/backfill-embeddings.ts"
+  },
+  "prisma": {
+    "seed": "bun prisma/seed.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
+    "@google/genai": "^3.12.0",
+    "@prisma/client": "6",
+    "@supabase/supabase-js": "^2.121.0",
     "@tanstack/react-query": "^5.109.0",
     "axios": "^1.23.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.97.0",
     "next": "16.5.3",
+    "prisma": "6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "recharts": "^3.11.3",
     "shadcn": "^4.24.1",
     "tw-animate-css": "^1.5.0",
     "zod": "^4.6.7",

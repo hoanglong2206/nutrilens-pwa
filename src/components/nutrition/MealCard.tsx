@@ -3,6 +3,7 @@
 import {
   CheckCircle2,
   ChevronRight,
+  Loader2,
   RotateCcw,
   Utensils,
 } from "lucide-react";
@@ -22,6 +23,7 @@ export interface MealCardProps {
   confidence?: number;
   actionType?: "chevron" | "repeat";
   repeatLabel?: string;
+  repeatLoading?: boolean;
   onClick?: () => void;
   onRepeat?: () => void;
   className?: string;
@@ -40,6 +42,7 @@ export function MealCard({
   confidence,
   actionType = "chevron",
   repeatLabel = "Ăn lại",
+  repeatLoading = false,
   onClick,
   onRepeat,
   className,
@@ -129,18 +132,29 @@ export function MealCard({
         <div className="flex items-center justify-end border-t border-[#EAECEF]/70 pt-2">
           <button
             type="button"
+            disabled={repeatLoading}
+            aria-busy={repeatLoading || undefined}
             onClick={(event) => {
               event.stopPropagation();
+              if (repeatLoading) return;
               onRepeat?.();
             }}
-            className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-1 text-[12px] leading-4 font-semibold text-[#006C49] transition-colors duration-150 ease-out hover:border-[#10B981] hover:bg-[#10B981] hover:text-white focus-visible:ring-2 focus-visible:ring-[#10B981] focus-visible:outline-none active:scale-95"
+            className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-1 text-[12px] leading-4 font-semibold text-[#006C49] transition-colors duration-150 ease-out hover:border-[#10B981] hover:bg-[#10B981] hover:text-white focus-visible:ring-2 focus-visible:ring-[#10B981] focus-visible:outline-none active:scale-95 disabled:cursor-not-allowed disabled:opacity-75"
           >
-            <RotateCcw
-              className="size-3.5"
-              strokeWidth={2.3}
-              aria-hidden="true"
-            />
-            <span>{repeatLabel}</span>
+            {repeatLoading ? (
+              <Loader2
+                className="size-3.5 animate-spin"
+                strokeWidth={2.3}
+                aria-hidden="true"
+              />
+            ) : (
+              <RotateCcw
+                className="size-3.5"
+                strokeWidth={2.3}
+                aria-hidden="true"
+              />
+            )}
+            <span>{repeatLoading ? "Đang ghi..." : repeatLabel}</span>
           </button>
         </div>
       </article>

@@ -3,6 +3,7 @@ import {
   BottomTabBar,
   type NavTabKey,
 } from "@/components/layout/BottomTabBar";
+import { OfflineBanner } from "@/components/layout/OfflineBanner";
 import { cn } from "@/lib/utils";
 
 export interface MobileShellProps {
@@ -29,6 +30,7 @@ export function MobileShell({
         className,
       )}
     >
+      <OfflineBanner />
       {header}
       <main
         className={cn(

@@ -1,0 +1,325 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  directUrl  = env("DIRECT_URL")
+  extensions = [vector]
+}
+
+enum Gender {
+  male
+  female
+}
+
+enum GoalType {
+  lose
+  maintain
+  gain
+}
+
+enum ActivityLevel {
+  sedentary
+  light
+  moderate
+  active
+}
+
+enum EatingHabit {
+  home
+  mixed
+  eating_out
+}
+
+enum MealSlot {
+  breakfast
+  lunch
+  dinner
+  snack
+}
+
+enum PresetCategory {
+  breakfast
+  local
+  frequent
+}
+
+enum CookingMethod {
+  boiled
+  steamed
+  grilled
+  stir_fried
+  deep_fried
+  raw
+  broth
+  baked
+}
+
+enum FoodGroup {
+  carb
+  protein
+  vegetable
+  fat_sauce
+  beverage
+  fruit
+  composite
+}
+
+enum GroundingSource {
+  catalog
+  user_catalog
+  ai_raw
+  ai_atwater_checked
+  manual
+}
+
+enum UserFoodSource {
+  ai_verified
+  user_manual
+}
+
+model Profile {
+  id                     String        @id @default(cuid())
+  authUserId             String?       @unique
+  displayName            String        @default("Hoàng Long")
+  gender                 Gender        @default(male)
+  age                    Int           @default(27)
+  heightCm               Int           @default(175)
+  weightKg               Float         @default(63)
+  goal                   GoalType      @default(lose)
+  activityLevel          ActivityLevel @default(active)
+  eatingHabit            EatingHabit   @default(eating_out)
+  targetCalories         Int           @default(2300)
+  targetProteinG         Int           @default(126)
+  targetCarbsG           Int           @default(305)
+  targetFatG             Int           @default(64)
+  bmr                    Int           @default(1594)
+  tdee                   Int           @default(2749)
+  autoHiddenCalorie      Boolean       @default(true)
+  workoutDayBoost        Boolean       @default(false)
+  hasCompletedOnboarding Boolean       @default(false)
+  aiCreditsUsed          Int           @default(0)
+  aiCreditsLimit         Int           @default(100)
+  allowPersonalCalibration Boolean     @default(true)
+  email                  String?
+  planTier               String        @default("personal")
+  accountStatus          String        @default("active")
+  lastActiveAt           DateTime?
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+
+  meals            MealLog[]
+  presets          MealPreset[]
+  weightLogs       WeightLog[]
+  userFoodCatalogs UserFoodCatalog[]
+  aiScanLogs       AiScanLog[]
+}
+
+model AiProviderConfig {
+  id                   String    @id @default(cuid())
+  provider             String    @unique
+  displayName          String
+  encryptedApiKey      String?
+  keyHint              String?
+  baseUrl              String?
+  isEnabled            Boolean   @default(false)
+  discoveredModelsJson Json?
+  lastTestedAt         DateTime?
+  lastStatus           String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+}
+
+model AiScanLog {
+  id                 String   @id @default(cuid())
+  profileId          String?
+  mealLogId          String?
+  provider           String
+  modelId            String
+  mealTitle          String?
+  inputImageTokens   Int      @default(0)
+  inputTextTokens    Int      @default(0)
+  outputTokens       Int      @default(0)
+  embeddingTokens    Int      @default(0)
+  totalTokens        Int      @default(0)
+  estimatedCostUsd   Float    @default(0)
+  latencyMs          Int
+  statusCode         Int
+  errorMessage       String?
+  usedFallbackModel  Boolean  @default(false)
+  groundingSummary   String?
+  groundingAuditJson Json?
+  visualReasoning    String?
+  imageUrl           String?
+  createdAt          DateTime @default(now())
+
+  profile Profile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([modelId])
+  @@index([statusCode])
+  @@index([profileId, createdAt])
+}
+
+model SystemConfig {
+  id                        String   @id @default("default")
+  primaryVisionProvider     String   @default("gemini")
+  primaryVisionModel        String   @default("gemini-2.5-flash")
+  fallbackVisionProvider    String?
+  fallbackVisionModel       String?
+  embeddingProvider         String   @default("gemini")
+  embeddingModel            String   @default("gemini-embedding-001")
+  enableHybridGrounding     Boolean  @default(true)
+  enableUserCatalogLearning Boolean  @default(true)
+  enablePersonalCalibration Boolean  @default(true)
+  singleUserModeOverride    Boolean?
+  maintenanceMode           Boolean  @default(false)
+  vectorSimilarityThreshold Float    @default(0.85)
+  preferSameFoodGroup       Boolean  @default(true)
+  minBiasSamples            Int      @default(3)
+  biasMin                   Float    @default(0.75)
+  biasMax                   Float    @default(1.35)
+  defaultMonthlyAiQuota     Int      @default(100)
+  updatedAt                 DateTime @updatedAt
+}
+
+model FoodCatalog {
+  id             String                       @id @default(cuid())
+  nameVi         String                       @unique
+  normalizedKey  String
+  category       String
+  foodGroup      FoodGroup                    @default(composite)
+  unitLabel      String                       @default("100g")
+  defaultGrams   Float                        @default(100)
+  kcalPer100g    Float
+  proteinPer100g Float
+  carbsPer100g   Float
+  fatPer100g     Float
+  isHiddenFat    Boolean                      @default(false)
+  embedding      Unsupported("vector(768)")?
+  embeddingModel String?
+  createdAt      DateTime                     @default(now())
+  updatedAt      DateTime                     @updatedAt
+
+  mealItems MealItem[]
+
+  @@index([normalizedKey])
+  @@index([category])
+  @@index([foodGroup])
+}
+
+model UserFoodCatalog {
+  id             String                       @id @default(cuid())
+  profileId      String
+  nameVi         String
+  normalizedKey  String
+  foodGroup      FoodGroup                    @default(composite)
+  cookingMethod  CookingMethod?
+  unitLabel      String                       @default("100g")
+  defaultGrams   Float                        @default(100)
+  kcalPer100g    Float
+  proteinPer100g Float
+  carbsPer100g   Float
+  fatPer100g     Float
+  isHiddenFat    Boolean                      @default(false)
+  source         UserFoodSource               @default(ai_verified)
+  verifiedCount  Int                          @default(1)
+  lastUsedAt     DateTime                     @default(now())
+  embedding      Unsupported("vector(768)")?
+  embeddingModel String?
+  createdAt      DateTime                     @default(now())
+  updatedAt      DateTime                     @updatedAt
+
+  profile   Profile    @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  mealItems MealItem[]
+
+  @@unique([profileId, normalizedKey])
+  @@index([profileId, normalizedKey])
+  @@index([profileId, lastUsedAt])
+  @@index([profileId, foodGroup])
+}
+
+model MealLog {
+  id                String   @id @default(cuid())
+  profileId         String
+  title             String
+  mealSlot          MealSlot @default(lunch)
+  loggedAt          DateTime @default(now())
+  imageUrl          String?
+  confidence        Int?
+  contextTags       String[] @default([])
+  note              String?
+  visualReasoning   String?
+  portionMultiplier Float    @default(1)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  profile Profile    @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  items   MealItem[]
+
+  @@index([profileId, loggedAt])
+}
+
+model MealItem {
+  id                String           @id @default(cuid())
+  mealLogId         String
+  foodCatalogId     String?
+  userFoodCatalogId String?
+  name              String
+  amountLabel       String
+  estimatedGrams    Float?
+  aiEstimatedGrams  Float?
+  minGrams          Float?
+  maxGrams          Float?
+  cookingMethod     CookingMethod?
+  foodGroup         FoodGroup?
+  groundingSource   GroundingSource?
+  biasFactorApplied Float?
+  calories          Int
+  protein           Int
+  carbs             Int
+  fat               Int
+  confidence        Int?
+  isHiddenFat       Boolean          @default(false)
+
+  mealLog         MealLog          @relation(fields: [mealLogId], references: [id], onDelete: Cascade)
+  foodCatalog     FoodCatalog?     @relation(fields: [foodCatalogId], references: [id], onDelete: SetNull)
+  userFoodCatalog UserFoodCatalog? @relation(fields: [userFoodCatalogId], references: [id], onDelete: SetNull)
+
+  @@index([mealLogId])
+  @@index([foodCatalogId])
+  @@index([userFoodCatalogId])
+}
+
+model MealPreset {
+  id        String         @id @default(cuid())
+  profileId String
+  title     String
+  placeTag  String?
+  category  PresetCategory @default(frequent)
+  imageUrl  String?
+  itemsJson Json
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, category])
+}
+
+model WeightLog {
+  id        String   @id @default(cuid())
+  profileId String
+  dateIso   String
+  weightKg  Float
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, dateIso])
+  @@index([profileId, dateIso])
+}

@@ -102,3 +102,17 @@
 - **Trạng thái Active / Inactive**:
   - Tab đang chọn: màu `#006C49` / `#10B981`, chữ `font-semibold`.
   - Tab thường: màu `#64748B`, hover `#0F172A`.
+
+---
+
+## 6. Overlay, Loading & Desktop Admin Tokens
+
+- **Overlay & Animation (`src/components/ui/`)**:
+  - `AnimatedBottomSheet` (bo góc trên `24px`, drag handle, iOS slide curve `cubic-bezier(0.32, 0.72, 0, 1)`, giữ DOM khi đóng).
+  - `AnimatedDialog` (bo góc `24px`, backdrop mờ, scale fade mượt).
+- **Hệ thống Loading UI 4 tầng (`src/components/loading/`)**:
+  - `RouteProgressBar` (`2.5px` `#10B981` cố định sát đỉnh), `Skeleton` (`.skeleton-shimmer` nền `#EEF1F5`), `RefetchProgressBar` (`2px`), `LoadingButton` (chặn double-click, giữ icon & nhãn trên cùng 1 hàng).
+- **Desktop Admin Web (`1440x900`)**:
+  - Dùng chung bảng màu Clean Emerald (`#F7F8FA`, `#FFFFFF`, `#EAECEF`, `#10B981`, `#ECFDF5`, `#006C49`, `#4F46E5`, `#F59E0B`, `#F43F5E`).
+  - Sidebar trái cố định `240px` (`Tổng quan & Hệ thống`, `AI Providers & Models`, `Token & Nhật ký Quét`, `Người dùng & Hạn mức`, `Từ điển & Hiệu chỉnh`).
+  - Bộ skeleton riêng: `AdminOverviewSkeleton`, `AdminTablePageSkeleton`, `AdminProvidersSkeleton`, `AdminBatchProgressBanner`.

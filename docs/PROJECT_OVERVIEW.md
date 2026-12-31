@@ -24,7 +24,7 @@ Thanh điều hướng dưới cùng (`BottomTabBar`) cố định theo chuẩn 
 | Vị trí | Tên mục | Chức năng chính |
 | :--- | :--- | :--- |
 | Tab 1 | **Hôm nay** | Dashboard trong ngày: ngân sách Calo (đã nạp / còn lại), thanh tiến độ Đạm - Tinh bột - Chất béo, và danh sách các bữa ăn hôm nay. |
-| Tab 2 | **Nhật ký** | Gộp 2 chế độ xem trong cùng một tab: **Lịch sử** (tra cứu bữa ăn theo ngày) và **Món quen** (danh sách món hay ăn để ghi nhanh 1 chạm). |
+| Tab 2 | **Nhật ký** | Gộp 2 chế độ xem trong cùng một tab: **Lịch sử** (tra cứu bữa ăn theo ngày, chọn tháng) và **Món quen** (tự động tổng hợp các món ăn lặp lại `>= 2` lần trong 30 ngày + món đã ghim từ `Chi tiết bữa ăn` để ghi nhanh 1 chạm — đã bỏ form nhập tay). |
 | Giữa (CTA) | **Chụp** | Nút Camera nổi bật ở trung tâm: chụp ảnh mới hoặc chọn ảnh từ thư viện -> AI phân tích món & tách nguyên liệu -> mở màn `Chi tiết bữa ăn` (`mode="create"`). |
 | Tab 3 | **Xu hướng** | Thống kê tiến độ theo thời gian (7 ngày / 30 ngày): biểu đồ Calo nạp vào, tỷ lệ Đạm / Tinh bột / Chất béo và biến động cân nặng. |
 | Tab 4 | **Hồ sơ** | Quản lý chỉ số cơ thể, cập nhật cân nặng mới, điều chỉnh mục tiêu dinh dưỡng và hướng dẫn/trạng thái cài đặt PWA lên màn hình chính iOS. |
@@ -54,3 +54,15 @@ Sử dụng duy nhất một màn hình/luồng giao diện cho 2 ngữ cảnh �
    - *Món quen trống*: Hướng dẫn đánh dấu món thường ăn khi lưu bữa để lần sau thêm nhanh không cần chụp lại.
 3. **Chưa đủ dữ liệu thống kê (`Xu hướng`)**:
    - Khi người dùng mới khởi tạo hoặc chưa có bản ghi đủ ngày để vẽ xu hướng, hiển thị khung biểu đồ trạng thái chờ cùng CTA khuyến khích ghi nhận bữa ăn đều đặn.
+
+---
+
+## 5. Desktop Admin Web (`1440x900` — `/admin/*`)
+
+Hệ thống quản trị bảo vệ bằng cookie HMAC-SHA256 (`requireAdmin()`, độc lập hoàn toàn với `SINGLE_USER_MODE`), gồm màn `/admin/login` và 5 trang chính:
+
+1. **Tổng quan & Hệ thống (`/admin`)**: KPI lượt quét, tỷ lệ lỗi, token/chi phí, p95 latency, cảnh báo fallback và công tắc vận hành nhanh (`SystemConfig`).
+2. **AI Providers & Models (`/admin/ai-providers`)**: Nhập API Key mã hóa **AES-256-GCM** vào DB (không dùng `.env`), quét & lọc model tương thích (loại bỏ model ảnh/audio/TTS/robotics), kiểm thử sống từng model (`verify-model`), lọc theo Provider, phân trang `8` model/trang và định tuyến Vision chính / Fallback / Embedding.
+3. **Token & Nhật ký Quét AI (`/admin/tokens`)**: Thống kê tiêu thụ token/chi phí theo ngày, cơ cấu 3 phần, bảng 5 cột 2 dòng, Drawer soi `visualReasoning` + `Grounding Audit (pgvector)` và xuất CSV UTF-8 BOM.
+4. **Người dùng & Hạn mức (`/admin/users`)**: Tìm kiếm/lọc tài khoản, theo dõi quota lượt quét AI, cấp thêm lượt (`+50`, `+100`, `Không giới hạn`), đổi gói `Cá nhân / Pro`, khóa/mở khóa tài khoản và cấu hình hạn mức mặc định.
+5. **Từ điển & Hiệu chỉnh (`/admin/catalog`)**: Duyệt đẩy món tự học (`UserFoodCatalog` → `FoodCatalog` qua kiểm định Atwater), thêm/sửa/xóa món chuẩn, chạy Backfill Embedding theo chunk có progress bar, chỉnh ngưỡng Cosine/Bias (`SystemConfig`) và kiểm thử nhanh Vector Similarity top 5.

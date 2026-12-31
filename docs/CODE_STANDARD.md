@@ -42,6 +42,8 @@ src/features/<feature-name>/
   - **`src/server/application/`**: Use-cases, DTOs và Zod schemas kiểm tra dữ liệu đầu vào/đầu ra.
   - **`src/server/infrastructure/`**: Triển khai cụ thể cho Database (Prisma), AI Vision/LLM (Gemini SDK), Storage và dịch vụ ngoài.
 - **CẤM TUYỆT ĐỐI**: Gọi hoặc import trực tiếp Prisma Client hay Gemini SDK bên trong bất kỳ UI Component, Feature hook hay Client Component nào.
+- **Cấu hình AI & Pipeline 100% qua Database**: API Key (`AiProviderConfig` mã hóa AES-256-GCM), model routing và cờ/ngưỡng (`SystemConfig`) đọc duy nhất qua `src/server/infrastructure/ai/runtime-ai-config.ts`. Không đọc `GEMINI_API_KEY`, `GEMINI_VISION_MODEL`, `GEMINI_EMBEDDING_MODEL`, `VECTOR_SIMILARITY_THRESHOLD`, `ENABLE_HYBRID_GROUNDING`, `ENABLE_USER_CATALOG_LEARNING` từ `process.env`.
+- **Next.js 16 `cacheComponents: true`**: Không gọi `cookies()`/`connection()` trực tiếp ngoài `<Suspense>` trong layout server (dùng pattern `<Suspense><AdminAuthGate>{children}</AdminAuthGate></Suspense>`), và dùng `after()` từ `next/server` cho các tác vụ nền sau response (ghi `AiScanLog`, đồng bộ `UserFoodCatalog`).
 
 ---
 
@@ -86,3 +88,23 @@ src/features/<feature-name>/
 - Bật TypeScript `strict: true`; không dùng `any`. Mọi payload từ AI hoặc API phải qua Zod schema parse chặt chẽ.
 - Mọi thẻ `<input>`, `<textarea>`, `<select>` phải có font-size tối thiểu `16px` (`text-base`) để ngăn iOS Safari tự động phóng to trang.
 - Vùng chạm tương tác (nút bấm, tab item, nút cộng/trừ gram) đạt tối thiểu `44x44px`.
+
+---
+
+## 7. Hệ thống Loading UI 4 tầng (Zero CLS)
+
+Toàn bộ primitive dùng chung đặt tại `src/components/loading/` (export qua barrel `@/components/loading`):
+1. **Route Progress Bar** (`RouteProgressBar.tsx` + `useNavigationProgress`): thanh `#10B981` `2.5px` sát đỉnh màn hình, đã bọc `<Suspense>` trong `src/app/layout.tsx`.
+2. **Route & Initial Skeletons** (`Skeleton.tsx`, `mobile-skeletons.tsx`, `admin-skeletons.tsx`): dùng `.skeleton-shimmer` (`#EEF1F5`, tôn trọng `prefers-reduced-motion`). Không dùng spinner toàn màn hình gây đơ giao diện.
+3. **Background Refetch Strip** (`RefetchProgressBar.tsx`): thanh mảnh `2px` đặt sát mép trên card/danh sách khi `isFetching && !isLoading`.
+4. **Mutation / Action Loading** (`LoadingButton.tsx`): mọi nút gọi API phải dùng `LoadingButton` nối `mutation.isPending` (chống double-click); danh sách có nhiều nút dùng `pendingItemId` để chỉ xoay spinner đúng item đang xử lý.
+
+> **Đã triển khai trên Admin Web (`/admin/*`)**: Toàn bộ 5 trang quản trị đã tái sử dụng trực tiếp `AdminOverviewSkeleton`, `AdminTablePageSkeleton`, `AdminProvidersSkeleton`, và `AdminBatchProgressBanner` từ `@/components/loading`.
+
+---
+
+## 8. Quy chuẩn Animation Sheet & Dialog (`src/components/ui/`)
+
+- **Bottom Sheet (`AnimatedBottomSheet.tsx`)**: Giữ DOM trong suốt pha đóng để animation chạy trọn vẹn (`translateY(100%) -> 0` mở `300ms`, đóng `220ms` với đường cong iOS `cubic-bezier(0.32, 0.72, 0, 1)`), hỗ trợ backdrop click, `Escape`, khóa cuộn body và `prefers-reduced-motion`.
+- **Modal / Dialog (`AnimatedDialog.tsx`)**: Backdrop fade + hộp thoại `scale-95 opacity-0 -> scale-100 opacity-100` (`220ms` mở / `160ms` đóng).
+- **Không dùng `<select>` thô của hệ điều hành**: Dùng pill selector cho `<= 4` lựa chọn hoặc dropdown/picker tùy biến đồng bộ Design System.

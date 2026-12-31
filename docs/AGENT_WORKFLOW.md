@@ -30,18 +30,17 @@ Mọi task phát triển tính năng, chỉnh sửa giao diện hoặc sửa l�
 Chạy kiểm tra toàn bộ dự án bằng lệnh `bun` / `bunx` (tuyệt đối không dùng `npm` / `npx`):
 
 ```bash
-bunx tsc --noEmit
-bun run lint
-bun run build
+bun run check       # chạy trọn bộ: tsc --noEmit && lint && bun test && build
 ```
 
-- Nếu phát sinh bất kỳ lỗi TypeScript, ESLint hoặc lỗi build của Next.js, phải xử lý triệt để và chạy lại cho đến khi pass hoàn toàn (`exit code 0`).
+- Hoặc chạy lẻ từng lệnh khi cần (`bunx tsc --noEmit`, `bun run lint`, `bun test`, `bun run build`).
+- Nếu phát sinh bất kỳ lỗi TypeScript, ESLint, unit test hoặc lỗi build của Next.js, phải xử lý triệt để và chạy lại cho đến khi pass hoàn toàn (`exit code 0`).
 
 ---
 
-## Bước 4: Nghiệm thu trực quan trên Trình duyệt tích hợp (`390x844`)
+## Bước 4: Nghiệm thu trực quan trên Trình duyệt tích hợp (`390x844` / `1440x900`)
 
-Khởi chạy ứng dụng bằng `bun run dev` và mở trình duyệt tích hợp ở đúng kích thước viewport iPhone chuẩn **`390x844`**, kiểm tra trực quan từng tiêu chí sau trước khi báo xong:
+Khởi chạy ứng dụng bằng `bun run dev` và mở trình duyệt tích hợp ở đúng kích thước viewport chuẩn (**`390x844`** cho Mobile PWA, **`1440x900`** cho Desktop Admin `/admin/*`), kiểm tra trực quan từng tiêu chí sau trước khi báo xong:
 
 - [ ] **Không tràn ngang**: Không có phần tử nào vượt quá chiều rộng `390px` (`scrollWidth === clientWidth`).
 - [ ] **Không đè chữ / vỡ bố cục**: Tên món tiếng Việt dài và các con số calo/gram hiển thị rõ ràng, không chồng lấp, không lệch hàng (`tabular-nums`).

@@ -17,7 +17,13 @@
 ```text
 src/
 ├── app/                        # Next.js App Router — CHỈ làm vỏ định tuyến mỏng, render Container từ @/features/*
-├── features/                   # Các tính năng nghiệp vụ theo mô hình Feature-Based
+│   ├── (main)/                 # 4 tab PWA chính: /, /journal, /trends, /profile
+│   ├── (onboarding)/           # /onboarding (6 bước)
+│   ├── (auth)/                 # /login (chế độ cá nhân / mở rộng Supabase Auth)
+│   ├── scan/ & meals/[id]/     # Camera PWA & Chi tiết bữa ăn (create/edit)
+│   ├── admin/                  # Desktop Admin Web 5 trang (/admin, /ai-providers, /tokens, /users, /catalog) + /admin/login
+│   └── api/                    # Route Handlers mỏng (validate Zod -> Use Case / Repository; /api/admin/* dùng requireAdmin)
+├── features/                   # Các tính năng nghiệp vụ theo mô hình Feature-Based (gồm cả features/admin/)
 │   └── <feature-name>/
 │       ├── <FeatureName>.tsx   # Container Component (chỉ nối hooks, stores và ghép layout)
 │       ├── index.ts            # Barrel export công khai
@@ -26,15 +32,15 @@ src/
 │       ├── services/           # Tầng gọi API dùng @/lib/axios/client
 │       ├── stores/             # Zustand store cục bộ (chỉ tạo khi feature cần)
 │       └── components/<group>/ # Presentational components chia theo nhóm UI
-├── components/                 # Shared UI toàn app (ui/, layout/, nutrition/)
-├── domain/                     # Pure TS entities & công thức tính dinh dưỡng dùng chung (Frontend & Server)
+├── components/                 # Shared UI toàn app (ui/ gồm AnimatedBottomSheet & AnimatedDialog, layout/, nutrition/, loading/)
+├── domain/                     # Pure TS entities & công thức tính dinh dưỡng dùng chung (nutrition, tdee, atwater, hidden-calorie, portion-calibrator, presets, catalog-promote)
 ├── hooks/                      # Shared custom hooks toàn app (VD: useIsStandalonePwa)
 ├── constant/                   # Hằng số toàn app (routes.ts, query-keys.ts, nutrition.ts)
 ├── lib/                        # Cấu hình thư viện dùng chung (utils.ts, axios/, react-query/)
 ├── stores/                     # Global Zustand stores
-└── server/                     # Tầng Backend (tách rời Frontend, dùng từ Đợt 5)
-    ├── application/            # Use-cases, DTOs, Zod Schemas
-    └── infrastructure/         # Prisma, Gemini SDK, Storage adapters
+└── server/                     # Tầng Backend tách rời Frontend
+    ├── application/            # Use-cases, DTOs, Zod Schemas, HTTP error mapping
+    └── infrastructure/         # Prisma, AI adapters (Gemini/OpenAI/Ollama), Discovery/Probe, Security (AES-256-GCM, HMAC Admin Auth), Storage
 ```
 
 ---
@@ -42,8 +48,9 @@ src/
 ## Chốt chặn kiểm soát nhanh (Non-Negotiables)
 
 - **Package Manager**: Bắt buộc dùng `bun` / `bunx` cho mọi thao tác cài gói, chạy script và kiểm thử (tuyệt đối không dùng `npm` / `npx`).
-- **Nền tảng mục tiêu**: Mobile Web App (PWA) tối ưu cho **iOS Safari** (`390x844`, `viewport-fit=cover`, không tự zoom ô input, tôn trọng `safe-area-inset`).
-- **Kiến trúc sạch**: `src/app/**/page.tsx` chỉ là vỏ định tuyến mỏng; UI không gọi trực tiếp Prisma hay Gemini SDK.
-- **Số liệu chuẩn xác**: Mọi số đo (calo, gram, cân nặng, phần trăm) bắt buộc có class `tabular-nums`; tổng calo & macro luôn tính động từ mảng `items`.
+- **Cấu hình AI 100% trên Admin DB**: Toàn bộ API Key (Gemini/OpenAI/Anthropic/Ollama, mã hóa **AES-256-GCM** trong `AiProviderConfig`), định tuyến model và cờ/ngưỡng pipeline (`SystemConfig`) quản lý 100% qua `/admin/ai-providers` và `/admin/catalog`. Tuyệt đối không đưa `GEMINI_API_KEY` hay cờ pipeline vào `.env`.
+- **Nền tảng mục tiêu**: Mobile PWA tối ưu **iOS Safari** (`390x844`, `viewport-fit=cover`, font input `>= 16px`, `safe-area-inset`) và Desktop Admin (`1440x900`).
+- **Kiến trúc sạch**: `src/app/**/page.tsx` chỉ là vỏ định tuyến mỏng; UI không gọi trực tiếp Prisma hay AI SDK. Dùng `<Suspense>` bọc dynamic auth gate (`AdminAuthGate`) tương thích Next.js 16 `cacheComponents: true`.
+- **Số liệu chuẩn xác**: Mọi số đo (calo, gram, cân nặng, phần trăm, chi phí USD) bắt buộc có class `tabular-nums`; tổng calo & macro luôn tính động từ mảng `items`.
 - **Ngôn ngữ**: Giao diện 100% tiếng Việt tự nhiên (**Đạm / Tinh bột / Chất béo**).
-- **Hoàn thành Task**: Chỉ báo xong khi `bunx tsc --noEmit`, `bun run build` sạch lỗi và đã kiểm tra trực quan trên trình duyệt tích hợp ở viewport `390x844`.
+- **Hoàn thành Task**: Chỉ báo xong khi `bun run check` (`tsc --noEmit`, `lint`, `bun test`, `build`) xanh 100% và đã kiểm tra trực quan (`390x844` cho Mobile, `1440x900` cho Admin).

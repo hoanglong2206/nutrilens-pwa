@@ -1,3 +1,38 @@
+export const COOKING_METHODS = [
+  "boiled",
+  "steamed",
+  "grilled",
+  "stir_fried",
+  "deep_fried",
+  "raw",
+  "broth",
+  "baked",
+] as const;
+
+export type CookingMethod = (typeof COOKING_METHODS)[number];
+
+export const FOOD_GROUPS = [
+  "carb",
+  "protein",
+  "vegetable",
+  "fat_sauce",
+  "beverage",
+  "fruit",
+  "composite",
+] as const;
+
+export type FoodGroup = (typeof FOOD_GROUPS)[number];
+
+export const GROUNDING_SOURCES = [
+  "catalog",
+  "user_catalog",
+  "ai_raw",
+  "ai_atwater_checked",
+  "manual",
+] as const;
+
+export type GroundingSource = (typeof GROUNDING_SOURCES)[number];
+
 export interface NutritionMacros {
   calories: number;
   protein: number;
@@ -11,6 +46,28 @@ export interface MealIngredientItem extends NutritionMacros {
   amountLabel: string;
   confidence?: number;
   isHiddenFat?: boolean;
+  foodCatalogId?: string;
+  userFoodCatalogId?: string;
+  estimatedGrams?: number;
+  /** Khối lượng THÔ từ Gemini Vision TRƯỚC khi nhân biasFactorApplied (chống cộng dồn bias). */
+  aiEstimatedGrams?: number;
+  minGrams?: number;
+  maxGrams?: number;
+  cookingMethod?: CookingMethod;
+  foodGroup?: FoodGroup;
+  groundingSource?: GroundingSource;
+  biasFactorApplied?: number;
+}
+
+export function normalizeVietnameseFoodKey(input: string): string {
+  return input
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export const PORTION_MULTIPLIERS = [0.5, 0.75, 1, 1.25, 1.5] as const;

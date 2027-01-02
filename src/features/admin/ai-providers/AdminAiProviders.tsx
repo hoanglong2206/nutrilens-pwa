@@ -689,7 +689,7 @@ export function AdminAiProviders() {
                                       handleAssignRoute(model, "primary")
                                     }
                                     className={cn(
-                                      "rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                                      "inline-flex min-w-[76px] items-center justify-center whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
                                       isPrimary
                                         ? "bg-[#10B981] text-white"
                                         : "border border-[#EAECEF] bg-white text-[#0F172A] hover:border-[#10B981]",

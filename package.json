@@ -11,7 +11,8 @@
     "check": "bunx tsc --noEmit && bun run lint && bun test && bun run build",
     "db:generate": "prisma generate",
     "db:seed": "bun prisma/seed.ts",
-    "db:backfill-embeddings": "bun prisma/backfill-embeddings.ts"
+    "db:backfill-embeddings": "bun prisma/backfill-embeddings.ts",
+    "postinstall": "prisma generate"
   },
   "prisma": {
     "seed": "bun prisma/seed.ts"
@@ -38,6 +39,7 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
+    "@types/bun": "^1.5.0",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

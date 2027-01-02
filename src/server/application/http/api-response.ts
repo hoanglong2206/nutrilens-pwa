@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { GeminiTimeoutError } from "@/server/infrastructure/ai/gemini-vision.adapter";
@@ -10,6 +11,7 @@ import {
   AdminConfigError,
   AdminUnauthorizedError,
 } from "@/server/infrastructure/security/admin-auth";
+import { RateLimitExceededError } from "@/server/infrastructure/security/rate-limiter";
 
 export class AppDomainError extends Error {
   public readonly status: number;
@@ -24,6 +26,8 @@ export class AppDomainError extends Error {
 }
 
 export function handleApiError(error: unknown): NextResponse {
+  unstable_rethrow(error);
+
   if (error instanceof GeminiTimeoutError) {
     return NextResponse.json(
       { message: error.message, code: "TIMEOUT" },
@@ -59,6 +63,22 @@ export function handleApiError(error: unknown): NextResponse {
     return NextResponse.json(
       { message: error.message, code: "ADMIN_CONFIG_ERROR" },
       { status: 503 },
+    );
+  }
+
+  if (error instanceof RateLimitExceededError) {
+    return NextResponse.json(
+      {
+        message: error.message,
+        code: "RATE_LIMITED",
+        retryAfterSeconds: error.retryAfterSeconds,
+      },
+      {
+        status: 429,
+        headers: {
+          "Retry-After": String(error.retryAfterSeconds),
+        },
+      },
     );
   }
 

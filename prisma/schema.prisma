@@ -323,3 +323,12 @@ model WeightLog {
   @@unique([profileId, dateIso])
   @@index([profileId, dateIso])
 }
+
+model RateLimitBucket {
+  key       String   @id
+  count     Int      @default(0)
+  resetAt   DateTime
+  updatedAt DateTime @updatedAt
+
+  @@index([resetAt])
+}

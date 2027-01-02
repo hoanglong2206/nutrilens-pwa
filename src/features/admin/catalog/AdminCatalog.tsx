@@ -597,6 +597,9 @@ export function AdminCatalog() {
                   className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-[#64748B]"
                   aria-hidden="true"
                 />
+                <label htmlFor="admin-catalog-search" className="sr-only">
+                  Tìm tên món hoặc key
+                </label>
                 <input
                   id="admin-catalog-search"
                   name="admin-catalog-search"
@@ -876,7 +879,12 @@ export function AdminCatalog() {
                   >
                     Ngưỡng Cosine tối thiểu
                   </label>
+                  <label htmlFor="cosine-number-input" className="sr-only">
+                    Giá trị ngưỡng Cosine tối thiểu
+                  </label>
                   <input
+                    id="cosine-number-input"
+                    name="cosineThreshold"
                     type="number"
                     min={0.7}
                     max={0.95}
@@ -896,6 +904,7 @@ export function AdminCatalog() {
                 </div>
                 <input
                   id="cosine-slider"
+                  name="cosineThresholdSlider"
                   type="range"
                   min={0.7}
                   max={0.95}
@@ -950,6 +959,7 @@ export function AdminCatalog() {
                   </label>
                   <input
                     id="bias-samples-input"
+                    name="minBiasSamples"
                     type="number"
                     min={1}
                     max={20}
@@ -967,7 +977,12 @@ export function AdminCatalog() {
                     Khung kẹp Bias
                   </span>
                   <div className="flex items-center gap-1.5">
+                    <label htmlFor="bias-min-input" className="sr-only">
+                      Bias tối thiểu
+                    </label>
                     <input
+                      id="bias-min-input"
+                      name="biasMin"
                       type="number"
                       step={0.05}
                       min={0.5}
@@ -981,7 +996,12 @@ export function AdminCatalog() {
                       className="w-16 rounded-[10px] border border-[#EAECEF] bg-[#F7F8FA] px-2 py-1 text-center font-mono text-[12px] font-semibold tabular-nums focus:border-[#10B981] focus:bg-white focus:outline-none"
                     />
                     <span className="text-[#64748B]">–</span>
+                    <label htmlFor="bias-max-input" className="sr-only">
+                      Bias tối đa
+                    </label>
                     <input
+                      id="bias-max-input"
+                      name="biasMax"
                       type="number"
                       step={0.05}
                       min={1}
@@ -1022,7 +1042,12 @@ export function AdminCatalog() {
                 }}
                 className="flex items-center gap-2"
               >
+                <label htmlFor="vector-query-input" className="sr-only">
+                  Từ khóa kiểm thử vector
+                </label>
                 <input
+                  id="vector-query-input"
+                  name="vectorQuery"
                   type="text"
                   value={vectorQuery}
                   onChange={(e) => setVectorQuery(e.target.value)}
@@ -1138,6 +1163,7 @@ export function AdminCatalog() {
               </label>
               <input
                 id="cat-name"
+                name="nameVi"
                 required
                 value={form.nameVi}
                 onChange={(e) =>
@@ -1181,6 +1207,7 @@ export function AdminCatalog() {
                 </label>
                 <input
                   id="cat-unit"
+                  name="unitLabel"
                   value={form.unitLabel}
                   onChange={(e) =>
                     setForm((f) => ({ ...f, unitLabel: e.target.value }))
@@ -1197,6 +1224,7 @@ export function AdminCatalog() {
                 </label>
                 <input
                   id="cat-grams"
+                  name="defaultGrams"
                   type="number"
                   min={1}
                   value={form.defaultGrams}
@@ -1227,6 +1255,7 @@ export function AdminCatalog() {
                   </label>
                   <input
                     id={`cat-${field.key}`}
+                    name={field.key}
                     type="number"
                     step={0.1}
                     min={0}

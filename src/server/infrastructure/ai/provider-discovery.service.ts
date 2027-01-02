@@ -47,6 +47,9 @@ export interface ModelProbeResult {
 
 const DISCOVERY_TIMEOUT_MS = 10_000;
 const PROBE_TIMEOUT_MS = 12_000;
+const MAX_GEMINI_MODEL_PAGES = 5;
+const GEMINI_EMBEDDING_FALLBACK_ID = "gemini-embedding-001";
+const EMBEDDING_FALLBACK_PROBE_TIMEOUT_MS = 2_500;
 
 /**
  * Loại bỏ các model KHÔNG phù hợp cho bài toán Vision -> Structured JSON hoặc Embedding.
@@ -99,6 +102,7 @@ interface GeminiModelsResponse {
     inputTokenLimit?: number;
     supportedGenerationMethods?: string[];
   }>;
+  nextPageToken?: string;
 }
 
 interface OpenAiModelsResponse {
@@ -126,48 +130,61 @@ export function normalizeGeminiModels(
 ): DiscoveredModelInfo[] {
   const items = json.models ?? [];
   const results: DiscoveredModelInfo[] = [];
+  const seenIds = new Set<string>();
 
   for (const m of items) {
     const rawName = m.name ?? "";
     const id = rawName.replace(/^models\//, "").trim();
-    if (!id || isExcludedModelId(id)) continue;
-
-    const methods = m.supportedGenerationMethods ?? [];
-    const canGenerate = methods.includes("generateContent");
-    const canEmbed = methods.includes("embedContent");
-    if (!canGenerate && !canEmbed) continue;
+    if (!id || seenIds.has(id)) continue;
 
     const lower = id.toLowerCase();
-    const isDedicatedEmbedding =
-      lower.includes("embedding") || lower.includes("text-embedding");
+    const methods = m.supportedGenerationMethods ?? [];
+    const canEmbed =
+      methods.includes("embedContent") ||
+      methods.includes("batchEmbedContents");
+    const isEmbeddingModel = canEmbed || lower.includes("embedding");
 
-    const capabilities: DiscoveredModelCapability[] = [];
-    if (isDedicatedEmbedding && canEmbed) {
-      capabilities.push("embedding");
-    } else if (
-      canGenerate &&
-      !isDedicatedEmbedding &&
+    // Ưu tiên phân loại Embedding TRƯỚC bộ lọc loại trừ Vision/Chat và generateContent
+    if (isEmbeddingModel) {
+      seenIds.add(id);
+      const pricing = getEstimatedModelPricing(id);
+      results.push({
+        id,
+        displayName: m.displayName?.trim() || id,
+        provider: "gemini",
+        capabilities: ["embedding"],
+        contextWindow: m.inputTokenLimit,
+        inputCostPer1M: pricing.inputPer1M,
+        outputCostPer1M: pricing.outputPer1M,
+        isAvailable: true,
+        verifyStatus: "unverified",
+      });
+      continue;
+    }
+
+    if (isExcludedModelId(id)) continue;
+    const canGenerate = methods.includes("generateContent");
+    if (!canGenerate) continue;
+
+    if (
       (lower.startsWith("gemini-") || lower.startsWith("gemma-3")) &&
       !lower.includes("thinking-exp") &&
       !lower.includes("learnlm")
     ) {
-      capabilities.push("vision", "structured_json");
+      seenIds.add(id);
+      const pricing = getEstimatedModelPricing(id);
+      results.push({
+        id,
+        displayName: m.displayName?.trim() || id,
+        provider: "gemini",
+        capabilities: ["vision", "structured_json"],
+        contextWindow: m.inputTokenLimit,
+        inputCostPer1M: pricing.inputPer1M,
+        outputCostPer1M: pricing.outputPer1M,
+        isAvailable: true,
+        verifyStatus: "unverified",
+      });
     }
-
-    if (capabilities.length === 0) continue;
-
-    const pricing = getEstimatedModelPricing(id);
-    results.push({
-      id,
-      displayName: m.displayName?.trim() || id,
-      provider: "gemini",
-      capabilities,
-      contextWindow: m.inputTokenLimit,
-      inputCostPer1M: pricing.inputPer1M,
-      outputCostPer1M: pricing.outputPer1M,
-      isAvailable: true,
-      verifyStatus: "unverified",
-    });
   }
 
   return results.sort((a, b) => a.id.localeCompare(b.id));
@@ -302,13 +319,90 @@ export async function discoverProviderModels(input: {
           errorMessage: "Chưa có Gemini API Key để kiểm tra.",
         };
       }
-      response = await fetchWithTimeout(
-        `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
-      );
-      if (response.ok) {
-        const json = (await response.json()) as GeminiModelsResponse;
-        models = normalizeGeminiModels(json);
+
+      const rawModels: NonNullable<GeminiModelsResponse["models"]> = [];
+      let pageToken: string | undefined;
+      let firstPageOk = false;
+      let firstStatusCode = 500;
+
+      for (let page = 0; page < MAX_GEMINI_MODEL_PAGES; page += 1) {
+        const url = new URL(
+          "https://generativelanguage.googleapis.com/v1beta/models",
+        );
+        url.searchParams.set("key", apiKey);
+        url.searchParams.set("pageSize", "1000");
+        if (pageToken) {
+          url.searchParams.set("pageToken", pageToken);
+        }
+
+        const pageResponse = await fetchWithTimeout(url.toString());
+        if (page === 0) {
+          firstPageOk = pageResponse.ok;
+          firstStatusCode = pageResponse.status;
+        }
+        if (!pageResponse.ok) {
+          break;
+        }
+
+        const json = (await pageResponse.json()) as GeminiModelsResponse;
+        if (Array.isArray(json.models)) {
+          rawModels.push(...json.models);
+        }
+
+        if (!json.nextPageToken) break;
+        pageToken = json.nextPageToken;
       }
+
+      if (!firstPageOk) {
+        return {
+          ok: false,
+          provider,
+          statusCode: firstStatusCode,
+          latencyMs: Date.now() - startedAt,
+          models: [],
+          errorMessage: `Nhà cung cấp trả về lỗi HTTP ${firstStatusCode}. Kiểm tra lại API Key hoặc Endpoint.`,
+        };
+      }
+
+      models = normalizeGeminiModels({ models: rawModels });
+
+      // Auto-probe fallback cho key dạng AQ.Ab8... không liệt kê model embedding trong /v1beta/models
+      const hasEmbedding = models.some((m) =>
+        m.capabilities.includes("embedding"),
+      );
+      if (!hasEmbedding) {
+        const probe = await verifySingleModel({
+          provider: "gemini",
+          modelId: GEMINI_EMBEDDING_FALLBACK_ID,
+          capabilities: ["embedding"],
+          apiKey,
+          timeoutMs: EMBEDDING_FALLBACK_PROBE_TIMEOUT_MS,
+        });
+        const pricing = getEstimatedModelPricing(GEMINI_EMBEDDING_FALLBACK_ID);
+        models.push({
+          id: GEMINI_EMBEDDING_FALLBACK_ID,
+          displayName: "Gemini Embedding 001",
+          provider: "gemini",
+          capabilities: ["embedding"],
+          contextWindow: 2048,
+          inputCostPer1M: pricing.inputPer1M,
+          outputCostPer1M: pricing.outputPer1M,
+          isAvailable: true,
+          verifyStatus: probe.ok ? "verified" : "unverified",
+          verifyLatencyMs: probe.ok ? probe.latencyMs : null,
+          verifyError: null,
+          verifiedAt: probe.ok ? probe.verifiedAt : null,
+        });
+        models.sort((a, b) => a.id.localeCompare(b.id));
+      }
+
+      return {
+        ok: true,
+        provider,
+        statusCode: firstStatusCode,
+        latencyMs: Date.now() - startedAt,
+        models,
+      };
     } else if (provider === "openai") {
       if (!apiKey) {
         return {
@@ -406,10 +500,18 @@ export async function verifySingleModel(input: {
   capabilities: DiscoveredModelCapability[];
   apiKey?: string | null;
   baseUrl?: string | null;
+  timeoutMs?: number;
 }): Promise<ModelProbeResult> {
   const startedAt = Date.now();
   const verifiedAt = new Date().toISOString();
-  const { provider, modelId, capabilities, apiKey, baseUrl } = input;
+  const {
+    provider,
+    modelId,
+    capabilities,
+    apiKey,
+    baseUrl,
+    timeoutMs = PROBE_TIMEOUT_MS,
+  } = input;
   const isEmbedding = capabilities.includes("embedding");
 
   if (provider !== "ollama" && !apiKey) {
@@ -442,7 +544,7 @@ export async function verifySingleModel(input: {
               outputDimensionality: 768,
             }),
           },
-          PROBE_TIMEOUT_MS,
+          timeoutMs,
         );
       } else {
         response = await fetchWithTimeout(
@@ -458,7 +560,7 @@ export async function verifySingleModel(input: {
               },
             }),
           },
-          PROBE_TIMEOUT_MS,
+          timeoutMs,
         );
       }
     } else if (provider === "openai") {
@@ -474,7 +576,7 @@ export async function verifySingleModel(input: {
             },
             body: JSON.stringify({ model: modelId, input: "com" }),
           },
-          PROBE_TIMEOUT_MS,
+          timeoutMs,
         );
       } else {
         response = await fetchWithTimeout(
@@ -493,7 +595,7 @@ export async function verifySingleModel(input: {
               ],
             }),
           },
-          PROBE_TIMEOUT_MS,
+          timeoutMs,
         );
       }
     } else if (provider === "anthropic") {
@@ -512,7 +614,7 @@ export async function verifySingleModel(input: {
             messages: [{ role: "user", content: 'Return JSON: {"ok":true}' }],
           }),
         },
-        PROBE_TIMEOUT_MS,
+        timeoutMs,
       );
     } else {
       const root = (baseUrl || "http://127.0.0.1:11434").replace(/\/$/, "");
@@ -524,7 +626,7 @@ export async function verifySingleModel(input: {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ model: modelId, prompt: "com" }),
           },
-          PROBE_TIMEOUT_MS,
+          timeoutMs,
         );
       } else {
         response = await fetchWithTimeout(
@@ -538,7 +640,7 @@ export async function verifySingleModel(input: {
               stream: false,
             }),
           },
-          PROBE_TIMEOUT_MS,
+          timeoutMs,
         );
       }
     }
@@ -592,7 +694,7 @@ export async function verifySingleModel(input: {
       latencyMs,
       verifyStatus: "failed",
       errorMessage: isAbort
-        ? "Quá thời gian kiểm thử (12s)."
+        ? `Quá thời gian kiểm thử (${Math.max(1, Math.round(timeoutMs / 1000))}s).`
         : error instanceof Error
           ? error.message.slice(0, 140)
           : "Không kết nối được tới model.",
